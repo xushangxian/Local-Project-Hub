@@ -1,10 +1,14 @@
 package com.localprojecthub.controller;
 
 import com.localprojecthub.database.DatabaseManager;
+import com.localprojecthub.service.DevelopmentLogService;
 import com.localprojecthub.service.MilestoneService;
 import com.localprojecthub.service.ProgressService;
 import com.localprojecthub.service.ProjectDirectoryService;
+import com.localprojecthub.service.ProjectMaterialService;
 import com.localprojecthub.service.TaskService;
+import com.localprojecthub.service.TechnicalDecisionService;
+import com.localprojecthub.service.TimelineService;
 import com.localprojecthub.service.ProjectService;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -37,7 +41,12 @@ public class MainController {
     private TaskService taskService;
     private MilestoneService milestoneService;
     private ProgressService progressService;
+    private DevelopmentLogService logService;
+    private TimelineService timelineService;
+    private TechnicalDecisionService decisionService;
+    private ProjectMaterialService materialService;
     private WorkTrackingView workTracking;
+    private DevelopmentView developmentView;
     private Node homeView;
     private ProjectListView projectList;
 
@@ -49,9 +58,13 @@ public class MainController {
         this.taskService = new TaskService(db);
         this.milestoneService = new MilestoneService(db);
         this.progressService = new ProgressService(db);
+        this.logService = new DevelopmentLogService(db);
+        this.timelineService = new TimelineService(db);
+        this.decisionService = new TechnicalDecisionService(db);
+        this.materialService = new ProjectMaterialService(db);
         this.homeView = homePane;
-        setStatus("就绪 · 项目档案管理已就绪");
-        log.debug("主窗口控制器初始化完成（阶段二）");
+        setStatus("就绪 · 项目档案与开发记录已就绪");
+        log.debug("主窗口控制器初始化完成（阶段四）");
     }
 
     @FXML
@@ -77,6 +90,16 @@ public class MainController {
         }
         show(workTracking.getRoot());
         setStatus("任务中心");
+    }
+
+    @FXML
+    private void onDevelopment() {
+        if (developmentView == null) {
+            developmentView = new DevelopmentView(projectService, taskService, logService,
+                    timelineService, decisionService, materialService, this::setStatus);
+        }
+        show(developmentView.getRoot());
+        setStatus("开发记录中心");
     }
 
     private void showDetail(ProjectDetailView detail) {
