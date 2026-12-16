@@ -49,6 +49,22 @@ public class TaskDao extends BaseDao<Task> {
         return id;
     }
 
+    /** 在给定连接上插入任务（事务内使用，如 AI 建议转正式任务）。 */
+    public long insertOn(Connection conn, Task t) {
+        String now = TS.format(LocalDateTime.now());
+        String sql = "INSERT INTO tasks (project_id, title, description, status, priority, due_date, " +
+                "completed_at, sort_order, created_at, updated_at, is_deleted) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+        long id = executeInsertOn(conn, sql,
+                t.getProjectId(), t.getTitle(), t.getDescription(),
+                t.getStatus().name(), t.getPriority().name(), t.getDueDate(),
+                t.getCompletedAt(), t.getSortOrder(), now, now);
+        t.setId(id);
+        t.setCreatedAt(now);
+        t.setUpdatedAt(now);
+        return id;
+    }
+
     public int update(Task t) {
         String now = TS.format(LocalDateTime.now());
         String sql = "UPDATE tasks SET title=?, description=?, status=?, priority=?, due_date=?, " +

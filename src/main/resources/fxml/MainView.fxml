@@ -37,9 +37,9 @@
                     <Insets top="12"/>
                 </VBox.margin>
             </Label>
-            <Button text="AI 助手" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="AI 助手" styleClass="nav-item" maxWidth="Infinity" fx:id="aiBtn" onAction="#onAI"/>
             <Button text="技术决策" styleClass="nav-item" maxWidth="Infinity" onAction="#onDevelopment"/>
-            <Button text="项目总结" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="项目总结" styleClass="nav-item" maxWidth="Infinity" onAction="#onAI"/>
 
             <Label text="系统管理" styleClass="nav-group">
                 <VBox.margin>

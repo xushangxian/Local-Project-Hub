@@ -2,6 +2,9 @@ package com.localprojecthub.controller;
 
 import com.localprojecthub.dao.AppSettingDao;
 import com.localprojecthub.database.DatabaseManager;
+import com.localprojecthub.service.AIAssistantService;
+import com.localprojecthub.service.AICollaborationService;
+import com.localprojecthub.service.AISuggestionService;
 import com.localprojecthub.service.DashboardService;
 import com.localprojecthub.service.DevelopmentLogService;
 import com.localprojecthub.service.MilestoneService;
@@ -9,6 +12,7 @@ import com.localprojecthub.service.NotificationService;
 import com.localprojecthub.service.ProgressService;
 import com.localprojecthub.service.ProjectDirectoryService;
 import com.localprojecthub.service.ProjectMaterialService;
+import com.localprojecthub.service.ProjectSummaryService;
 import com.localprojecthub.service.TaskService;
 import com.localprojecthub.service.TechnicalDecisionService;
 import com.localprojecthub.service.TimelineService;
@@ -57,12 +61,17 @@ public class MainController {
     private ProjectMaterialService materialService;
     private DashboardService dashboardService;
     private NotificationService notificationService;
+    private AIAssistantService aiAssistantService;
+    private AICollaborationService aiCollaborationService;
+    private AISuggestionService aiSuggestionService;
+    private ProjectSummaryService projectSummaryService;
     private AppSettingDao settingDao;
 
     private WorkTrackingView workTracking;
     private DevelopmentView developmentView;
     private DashboardView dashboardView;
     private NotificationPanel notificationPanel;
+    private AIAssistantView aiAssistantView;
     private Node homeView;
     private ProjectListView projectList;
     private Timeline notificationTimeline;
@@ -82,6 +91,12 @@ public class MainController {
         this.dashboardService = new DashboardService(db);
         this.notificationService = new NotificationService(db);
         this.settingDao = new AppSettingDao(db);
+        // 阶段六：AI 助手服务
+        this.aiAssistantService = new AIAssistantService(db, settingDao,
+                new com.localprojecthub.ai.WindowsCredentialApiKeyStore());
+        this.aiCollaborationService = new AICollaborationService(db);
+        this.aiSuggestionService = new AISuggestionService(db);
+        this.projectSummaryService = new ProjectSummaryService(db);
 
         // 阶段五：首页改为仪表盘，替换原欢迎占位
         this.dashboardView = new DashboardView(dashboardService, projectService, this::setStatus);
@@ -89,8 +104,8 @@ public class MainController {
         this.dashboardView.refresh();
 
         startNotificationScheduler();
-        setStatus("就绪 · 首页与通知已就绪");
-        log.debug("主窗口控制器初始化完成（阶段五）");
+        setStatus("就绪 · 首页、通知与 AI 助手已就绪");
+        log.debug("主窗口控制器初始化完成（阶段六）");
     }
 
     @FXML
@@ -141,6 +156,19 @@ public class MainController {
         }
         show(notificationPanel.getRoot());
         setStatus("通知中心");
+    }
+
+    @FXML
+    private void onAI() {
+        if (aiAssistantView == null) {
+            aiAssistantView = new AIAssistantView(projectService, DatabaseManager.getInstance(),
+                    aiAssistantService, aiCollaborationService, aiSuggestionService,
+                    projectSummaryService, this::setStatus);
+        } else {
+            aiAssistantView.refreshSuggestions();
+        }
+        show(aiAssistantView.getRoot());
+        setStatus("AI 助手与智能分析");
     }
 
     private void showDetail(ProjectDetailView detail) {

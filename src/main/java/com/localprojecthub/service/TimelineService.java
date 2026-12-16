@@ -1,14 +1,18 @@
 package com.localprojecthub.service;
 
+import com.localprojecthub.dao.AICollaborationDao;
 import com.localprojecthub.dao.DevelopmentLogDao;
 import com.localprojecthub.dao.MilestoneDao;
 import com.localprojecthub.dao.ProjectDao;
+import com.localprojecthub.dao.ProjectSummaryDao;
 import com.localprojecthub.dao.TechnicalDecisionDao;
 import com.localprojecthub.dao.TaskDao;
 import com.localprojecthub.database.DatabaseManager;
+import com.localprojecthub.model.AICollaboration;
 import com.localprojecthub.model.DevelopmentLog;
 import com.localprojecthub.model.Milestone;
 import com.localprojecthub.model.Project;
+import com.localprojecthub.model.ProjectSummary;
 import com.localprojecthub.model.Task;
 import com.localprojecthub.model.TechnicalDecision;
 import com.localprojecthub.model.TimelineEvent;
@@ -27,8 +31,8 @@ import java.util.List;
  * 项目时间线服务（数据库设计文档 7.3、SRS FR-LOG-004）。
  *
  * <p>时间线不建独立表，查询时从各业务记录派生聚合：项目创建、项目状态变化、
- * 任务完成、里程碑完成、开发日志、技术决策。AI 协作与项目总结在对应阶段落地后
- * 自然纳入（当前阶段其数据可能为空）。事件按 eventTime 倒序排列。</p>
+ * 任务完成、里程碑完成、开发日志、技术决策、AI 协作、项目总结（阶段六已纳入）。
+ * 事件按 eventTime 倒序排列。</p>
  */
 public class TimelineService extends BaseService {
 
@@ -39,6 +43,8 @@ public class TimelineService extends BaseService {
     private final MilestoneDao milestoneDao;
     private final DevelopmentLogDao logDao;
     private final TechnicalDecisionDao decisionDao;
+    private final AICollaborationDao collaborationDao;
+    private final ProjectSummaryDao summaryDao;
 
     public TimelineService(DatabaseManager db) {
         super(db);
@@ -47,6 +53,8 @@ public class TimelineService extends BaseService {
         this.milestoneDao = new MilestoneDao(db);
         this.logDao = new DevelopmentLogDao(db);
         this.decisionDao = new TechnicalDecisionDao(db);
+        this.collaborationDao = new AICollaborationDao(db);
+        this.summaryDao = new ProjectSummaryDao(db);
     }
 
     /** 聚合某项目的全部时间线事件，按时间倒序。 */
@@ -90,6 +98,21 @@ public class TimelineService extends BaseService {
             events.add(new TimelineEvent(TimelineEvent.Source.TECH_DECISION,
                     d.getCreatedAt(), "技术决策：" + d.getTitle(),
                     d.getFinalDecision(), d.getId(), projectId));
+        }
+
+        // 6. AI 协作（阶段六纳入）
+        for (AICollaboration c : collaborationDao.findByProject(projectId)) {
+            events.add(new TimelineEvent(TimelineEvent.Source.AI_COLLABORATION,
+                    c.getCreatedAt(), "AI 协作：" + c.getTaskDescription(),
+                    c.getAiOutput(), c.getId(), projectId));
+        }
+
+        // 7. 项目总结（阶段六纳入）
+        for (ProjectSummary s : summaryDao.findByProject(projectId)) {
+            events.add(new TimelineEvent(TimelineEvent.Source.PROJECT_SUMMARY,
+                    s.getCreatedAt(), (s.getSummaryType() == com.localprojecthub.model.enums.SummaryType.FINAL
+                    ? "最终总结：" : "阶段总结：") + "项目总结",
+                    s.getContent(), s.getId(), projectId));
         }
 
         events.sort(Comparator.comparing(TimelineEvent::getEventTime,
