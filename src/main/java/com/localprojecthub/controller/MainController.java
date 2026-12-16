@@ -5,7 +5,9 @@ import com.localprojecthub.database.DatabaseManager;
 import com.localprojecthub.service.AIAssistantService;
 import com.localprojecthub.service.AICollaborationService;
 import com.localprojecthub.service.AISuggestionService;
+import com.localprojecthub.service.BackupService;
 import com.localprojecthub.service.DashboardService;
+import com.localprojecthub.service.SettingsService;
 import com.localprojecthub.service.DevelopmentLogService;
 import com.localprojecthub.service.MilestoneService;
 import com.localprojecthub.service.NotificationService;
@@ -65,6 +67,8 @@ public class MainController {
     private AICollaborationService aiCollaborationService;
     private AISuggestionService aiSuggestionService;
     private ProjectSummaryService projectSummaryService;
+    private BackupService backupService;
+    private SettingsService settingsService;
     private AppSettingDao settingDao;
 
     private WorkTrackingView workTracking;
@@ -72,6 +76,8 @@ public class MainController {
     private DashboardView dashboardView;
     private NotificationPanel notificationPanel;
     private AIAssistantView aiAssistantView;
+    private BackupView backupView;
+    private SettingsView settingsView;
     private Node homeView;
     private ProjectListView projectList;
     private Timeline notificationTimeline;
@@ -97,6 +103,9 @@ public class MainController {
         this.aiCollaborationService = new AICollaborationService(db);
         this.aiSuggestionService = new AISuggestionService(db);
         this.projectSummaryService = new ProjectSummaryService(db);
+        // 阶段七：备份恢复与系统设置
+        this.backupService = new BackupService(db);
+        this.settingsService = new SettingsService(db);
 
         // 阶段五：首页改为仪表盘，替换原欢迎占位
         this.dashboardView = new DashboardView(dashboardService, projectService, this::setStatus);
@@ -104,8 +113,9 @@ public class MainController {
         this.dashboardView.refresh();
 
         startNotificationScheduler();
-        setStatus("就绪 · 首页、通知与 AI 助手已就绪");
-        log.debug("主窗口控制器初始化完成（阶段六）");
+        runAutoBackupCheckAsync();
+        setStatus("就绪 · 首页、通知、AI 助手与备份已就绪");
+        log.debug("主窗口控制器初始化完成（阶段七）");
     }
 
     @FXML
@@ -169,6 +179,52 @@ public class MainController {
         }
         show(aiAssistantView.getRoot());
         setStatus("AI 助手与智能分析");
+    }
+
+    @FXML
+    private void onBackup() {
+        if (backupView == null) {
+            backupView = new BackupView(backupService, this::setStatus);
+        } else {
+            backupView.refresh();
+        }
+        show(backupView.getRoot());
+        setStatus("备份管理");
+    }
+
+    @FXML
+    private void onSettings() {
+        if (settingsView == null) {
+            settingsView = new SettingsView(settingsService, this::setStatus);
+        } else {
+            settingsView.refresh();
+        }
+        show(settingsView.getRoot());
+        setStatus("系统设置");
+    }
+
+    /** 应用启动时后台检查自动备份（受设置开关控制，不阻塞 UI，FR-BACKUP-001/006）。 */
+    private void runAutoBackupCheckAsync() {
+        if (!settingsService.isAutoBackupEnabled()) {
+            log.debug("自动备份已关闭，跳过启动检查");
+            return;
+        }
+        Thread worker = new Thread(() -> {
+            try {
+                BackupService.BackupResult r = backupService.checkAutoBackupOnStartup();
+                Platform.runLater(() -> {
+                    if (r.created) {
+                        setStatus("已创建今日自动备份: " + r.info.getFileName());
+                        log.info("启动自动备份完成: {}", r.info.getFileName());
+                    }
+                });
+            } catch (Exception e) {
+                log.warn("自动备份检查失败: {}", e.getMessage());
+                Platform.runLater(() -> setStatus("自动备份失败：" + e.getMessage()));
+            }
+        }, "auto-backup");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void showDetail(ProjectDetailView detail) {

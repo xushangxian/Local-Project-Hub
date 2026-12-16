@@ -241,6 +241,93 @@ public final class DatabaseManager {
         return initialized;
     }
 
+    // ===== 备份/恢复支持（阶段七） =====
+
+    /** 将 WAL 日志归并到主数据库文件，保证备份得到一致快照。 */
+    public void checkpoint() {
+        if (!initialized || databasePath == null) {
+            return;
+        }
+        try (Connection conn = newConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)")) {
+            if (rs.next()) {
+                log.debug("WAL checkpoint: busy={} log={} checkpointed={}",
+                        rs.getInt(1), rs.getInt(2), rs.getInt(3));
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("WAL 归并失败", e);
+        }
+    }
+
+    /** 读取指定数据库文件的结构版本（PRAGMA user_version），用于备份版本兼容检查。 */
+    public static int readUserVersion(Path dbFile) {
+        if (dbFile == null || !Files.exists(dbFile)) {
+            throw new DatabaseException("数据库文件不存在: " + dbFile);
+        }
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.toAbsolutePath());
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA user_version")) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (SQLException e) {
+            throw new DatabaseException("读取数据库版本失败: " + dbFile, e);
+        }
+    }
+
+    /** 对指定数据库文件做完整性校验（PRAGMA integrity_check），不依赖单例初始化状态。 */
+    public static void validateFileIntegrity(Path dbFile) {
+        if (dbFile == null || !Files.exists(dbFile)) {
+            throw new DatabaseException("数据库文件不存在: " + dbFile);
+        }
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.toAbsolutePath());
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("PRAGMA integrity_check")) {
+            if (!rs.next() || !"ok".equalsIgnoreCase(rs.getString(1))) {
+                String detail = rs.next() ? rs.getString(1) : "未知错误";
+                throw new DatabaseException("数据库完整性校验失败: " + detail);
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("数据库完整性校验异常: " + dbFile, e);
+        }
+    }
+
+    /**
+     * 用已校验的数据库文件原子替换当前数据库（阶段七恢复）。
+     *
+     * <p>调用方须在替换前自行创建当前库的安全备份。本方法在替换时重新获取写锁，
+     * 先重置单例，再用源文件覆盖目标文件（优先 ATOMIC_MOVE，失败则普通 MOVE），
+     * 最后重新初始化以恢复连接与结构校验。若覆盖或初始化失败，抛出异常。</p>
+     */
+    public synchronized void restoreFrom(Path verifiedDbFile) {
+        if (verifiedDbFile == null || !Files.exists(verifiedDbFile)) {
+            throw new DatabaseException("待恢复的数据库文件不存在: " + verifiedDbFile);
+        }
+        Path target = this.databasePath;
+        if (target == null) {
+            throw new DatabaseException("当前数据库路径未设置，无法恢复");
+        }
+        lock.writeLock().lock();
+        try {
+            // 释放旧连接持有的文件句柄（SQLite 连接随操作关闭；此处仅重置状态标记）
+            this.initialized = false;
+            Files.createDirectories(target.toAbsolutePath().getParent());
+            try {
+                Files.move(verifiedDbFile, target,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(verifiedDbFile, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            // 重新初始化（建索引/校验完整性），路径不变
+            initialize(target);
+            log.info("数据库已从备份恢复: {}", target);
+        } catch (IOException | RuntimeException e) {
+            throw new DatabaseException("数据库恢复失败: " + e.getMessage(), e);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
     /** 仅供测试：重置单例状态，使其可重新初始化到另一路径。 */
     synchronized void resetForTest() {
         this.databasePath = null;
