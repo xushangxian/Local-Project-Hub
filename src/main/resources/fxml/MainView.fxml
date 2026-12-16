@@ -29,7 +29,7 @@
             <Label text="工作空间" styleClass="nav-group"/>
             <Button text="首页" styleClass="nav-item" maxWidth="Infinity" fx:id="homeBtn" onAction="#onHome"/>
             <Button text="所有项目" styleClass="nav-item" maxWidth="Infinity" fx:id="projectsBtn" onAction="#onProjects"/>
-            <Button text="任务中心" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="任务中心" styleClass="nav-item" maxWidth="Infinity" fx:id="tasksBtn" onAction="#onTasks"/>
             <Button text="开发日志" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
 
             <Label text="项目工具" styleClass="nav-group">

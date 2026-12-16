@@ -1,7 +1,10 @@
 package com.localprojecthub.controller;
 
 import com.localprojecthub.database.DatabaseManager;
+import com.localprojecthub.service.MilestoneService;
+import com.localprojecthub.service.ProgressService;
 import com.localprojecthub.service.ProjectDirectoryService;
+import com.localprojecthub.service.TaskService;
 import com.localprojecthub.service.ProjectService;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
@@ -31,6 +34,10 @@ public class MainController {
 
     private ProjectService projectService;
     private ProjectDirectoryService dirService;
+    private TaskService taskService;
+    private MilestoneService milestoneService;
+    private ProgressService progressService;
+    private WorkTrackingView workTracking;
     private Node homeView;
     private ProjectListView projectList;
 
@@ -39,6 +46,9 @@ public class MainController {
         DatabaseManager db = DatabaseManager.getInstance();
         this.projectService = new ProjectService(db);
         this.dirService = new ProjectDirectoryService(db);
+        this.taskService = new TaskService(db);
+        this.milestoneService = new MilestoneService(db);
+        this.progressService = new ProgressService(db);
         this.homeView = homePane;
         setStatus("就绪 · 项目档案管理已就绪");
         log.debug("主窗口控制器初始化完成（阶段二）");
@@ -58,6 +68,15 @@ public class MainController {
             projectList.refreshPublic();
         }
         show(projectList.getRoot());
+    }
+
+    @FXML
+    private void onTasks() {
+        if (workTracking == null) {
+            workTracking = new WorkTrackingView(projectService, taskService, milestoneService, progressService, this::setStatus);
+        }
+        show(workTracking.getRoot());
+        setStatus("任务中心");
     }
 
     private void showDetail(ProjectDetailView detail) {
