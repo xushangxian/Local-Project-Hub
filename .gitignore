@@ -22,6 +22,9 @@ Thumbs.db
 .DS_Store
 desktop.ini
 
+# 打包产物（体积大，本地保留不入库；用 build-release.cmd 可重新生成）
+release/
+
 # 应用运行数据（不随源码提交）
 *.db
 *.db-wal

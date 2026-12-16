@@ -8,10 +8,13 @@
         </encoder>
     </appender>
 
+    <!-- 日志目录与 AppPaths 保持一致：Windows 用 %APPDATA%\Local Project Hub；非 Windows 回退 user.home/.local-project-hub -->
+    <property name="LOG_DIR" value="${APPDATA:-${user.home}/.local-project-hub}/Local Project Hub/logs"/>
+
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${user.home}/AppData/Local/LocalProjectHub/logs/application.log</file>
+        <file>${LOG_DIR}/application.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${user.home}/AppData/Local/LocalProjectHub/logs/application.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <fileNamePattern>${LOG_DIR}/application.%d{yyyy-MM-dd}.log</fileNamePattern>
             <maxHistory>30</maxHistory>
         </rollingPolicy>
         <encoder>

@@ -29,9 +29,23 @@ mvn javafx:run
 # 运行测试
 mvn test
 
-# 打包（后续阶段启用 jpackage）
+# 打包（生成可执行 jar + 依赖 lib）
 mvn clean package
+
+# 一键打包 app-image / exe（Windows 批处理，见下）
+build-release.cmd
 ```
+
+## 免环境运行（发布包）
+
+执行 `build-release.cmd` 后在 `release/Local Project Hub/` 生成 app-image，内置私有 JRE，
+双击 `Local Project Hub.exe` 即可运行，无需安装 JDK。exe 安装包可选（需 WiX Toolset）。
+
+## 交付文档
+
+- `docs/用户使用说明.md`：安装与各功能操作
+- `docs/系统测试报告.md`：103 项测试结果与验收对照
+- `docs/RELEASE_NOTES.md`：第一版发布说明
 
 ## 工程结构
 

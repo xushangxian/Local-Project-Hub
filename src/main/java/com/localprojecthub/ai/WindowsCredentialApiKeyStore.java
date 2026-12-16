@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -82,7 +83,10 @@ public class WindowsCredentialApiKeyStore implements ApiKeyStore {
             throw new AIException("当前系统不是 Windows，无法使用凭据保险库；请使用手动粘贴模式");
         }
         try {
-            ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", SCRIPT);
+            // 用 -EncodedCommand 传 Base64(UTF-16LE) 脚本，避免 -Command 方式经 Windows 命令行
+            // 解析时剥离内联 C# 中的双引号（如 DllImport("advapi32.dll")），导致 Add-Type 编译失败。
+            String encoded = Base64.getEncoder().encodeToString(SCRIPT.getBytes(StandardCharsets.UTF_16LE));
+            ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded);
             pb.environment().put("LPH_CRED_TARGET", target);
             pb.environment().put("LPH_CRED_ACTION", action);
             pb.environment().put("LPH_AI_KEY", key == null ? "" : key);
