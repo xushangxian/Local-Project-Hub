@@ -1,8 +1,11 @@
 package com.localprojecthub;
 
+import com.localprojecthub.database.DatabaseManager;
+import com.localprojecthub.exception.DatabaseException;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,8 +16,7 @@ import java.net.URL;
 /**
  * Local Project Hub 应用主入口。
  *
- * 第零步：建立可运行的 JavaFX 桌面应用骨架，加载主窗口 FXML 与全局样式。
- * 后续阶段将在此接入导航、数据库初始化与业务模块。
+ * 启动时完成数据库初始化（首次自动建库、已存在则按需迁移），再加载主窗口。
  */
 public class MainApp extends Application {
 
@@ -25,6 +27,17 @@ public class MainApp extends Application {
 
     @Override
     public void start(Stage primaryStage) throws IOException {
+        // 第一阶段：启动即初始化数据库（首次自动建库 + 默认数据 + 版本迁移）
+        try {
+            DatabaseManager.getInstance().initialize();
+            log.info("数据库初始化成功: {}", DatabaseManager.getInstance().getDatabasePath());
+        } catch (DatabaseException e) {
+            log.error("数据库初始化失败", e);
+            new Alert(Alert.AlertType.ERROR,
+                    "数据库初始化失败，应用无法启动：\n" + e.getMessage()).showAndWait();
+            return;
+        }
+
         URL fxmlUrl = getClass().getResource("/fxml/MainView.fxml");
         if (fxmlUrl == null) {
             throw new IOException("无法加载主窗口布局：/fxml/MainView.fxml");
