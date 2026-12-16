@@ -1,0 +1,61 @@
+# Local Project Hub
+
+Windows 桌面端个人项目管理软件。以项目档案为中心，统一管理分散的本地项目目录、任务进度、开发日志、技术决策、AI 协作、资料引用与项目总结。
+
+## 技术栈（第一版基线）
+
+- Java 21 LTS + JavaFX 21（FXML + Controller + CSS）
+- Maven 3.9+
+- SQLite（sqlite-jdbc）
+- Jackson / SLF4J + Logback / JUnit 5
+- 打包：jpackage
+
+## 环境要求
+
+- JDK 21（`JAVA_HOME` 指向 JDK 根目录）
+- Maven 3.9+（`MAVEN_HOME` 指向 Maven 根目录）
+
+已配置阿里云 Maven 镜像：`~/.m2/settings.xml`。
+
+## 常用命令
+
+```bash
+# 编译
+mvn clean compile
+
+# 运行应用
+mvn javafx:run
+
+# 运行测试
+mvn test
+
+# 打包（后续阶段启用 jpackage）
+mvn clean package
+```
+
+## 工程结构
+
+```
+src/main/java/com/localprojecthub/
+├── MainApp.java          # 应用入口
+├── Launcher.java         # jpackage 打包入口（预留）
+├── controller/           # JavaFX 控制器
+├── model/                # 业务实体
+├── dao/                  # 数据访问层
+├── service/              # 业务逻辑层
+├── ai/                   # AI 服务适配
+├── database/             # 数据库管理/迁移
+├── filesystem/           # 本地目录与文件
+├── backup/               # 备份与恢复
+├── util/                 # 通用工具
+├── config/               # 应用配置
+└── exception/            # 统一异常体系
+src/main/resources/
+├── fxml/                 # 页面布局
+├── css/                  # 界面样式
+└── logback.xml           # 日志配置
+```
+
+## 开发进度
+
+详见工作区根目录 `开发日志.md`。

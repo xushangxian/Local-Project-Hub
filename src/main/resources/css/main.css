@@ -1,0 +1,74 @@
+/*
+ * 全局样式 - 第一版浅色主题
+ * 色值依据 UI/UX 界面设计文档 V1.1 第 3.1 节
+ */
+
+.root {
+    -fx-font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    -fx-font-size: 14px;
+    -fx-background-color: #F7F8FA;
+    -fx-text-fill: #202124;
+}
+
+.sidebar {
+    -fx-background-color: #F1F3F5;
+    -fx-border-color: transparent #E5E7EB transparent transparent;
+    -fx-border-width: 0 0.5 0 0;
+}
+
+.app-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #202124;
+}
+
+.app-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: #9CA3AF;
+}
+
+.nav-group {
+    -fx-font-size: 12px;
+    -fx-text-fill: #9CA3AF;
+    -fx-padding: 4 4 4 4;
+}
+
+.nav-item {
+    -fx-background-color: transparent;
+    -fx-text-fill: #202124;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 8 12 8 12;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+
+.nav-item:hover {
+    -fx-background-color: #F3F5F8;
+}
+
+.nav-item:pressed {
+    -fx-background-color: #E9EDF2;
+}
+
+.content-area {
+    -fx-background-color: #FFFFFF;
+}
+
+.welcome-title {
+    -fx-font-size: 24px;
+    -fx-text-fill: #202124;
+}
+
+.welcome-subtitle {
+    -fx-font-size: 14px;
+    -fx-text-fill: #6B7280;
+}
+
+.status-bar {
+    -fx-background-color: #F1F3F5;
+    -fx-border-color: #E5E7EB transparent transparent transparent;
+    -fx-border-width: 0.5 0 0 0;
+    -fx-text-fill: #6B7280;
+    -fx-font-size: 12px;
+}

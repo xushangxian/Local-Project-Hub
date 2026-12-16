@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.localprojecthub.controller.MainController"
+            stylesheets="@/css/main.css">
+
+    <left>
+        <VBox spacing="4" styleClass="sidebar" prefWidth="224">
+            <padding>
+                <Insets top="16" right="12" bottom="16" left="12"/>
+            </padding>
+            <Label text="Local Project Hub" styleClass="app-title"/>
+            <Label text="个人项目管理平台" styleClass="app-subtitle"/>
+            <Separator>
+                <VBox.margin>
+                    <Insets top="12" bottom="12"/>
+                </VBox.margin>
+            </Separator>
+
+            <Label text="工作空间" styleClass="nav-group"/>
+            <Button text="首页" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="所有项目" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="任务中心" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="开发日志" styleClass="nav-item" maxWidth="Infinity"/>
+
+            <Label text="项目工具" styleClass="nav-group">
+                <VBox.margin>
+                    <Insets top="12"/>
+                </VBox.margin>
+            </Label>
+            <Button text="AI 助手" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="技术决策" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="项目总结" styleClass="nav-item" maxWidth="Infinity"/>
+
+            <Label text="系统管理" styleClass="nav-group">
+                <VBox.margin>
+                    <Insets top="12"/>
+                </VBox.margin>
+            </Label>
+            <Button text="通知中心" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="备份管理" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="设置" styleClass="nav-item" maxWidth="Infinity"/>
+        </VBox>
+    </left>
+
+    <center>
+        <StackPane styleClass="content-area">
+            <VBox alignment="CENTER" spacing="8">
+                <Label text="欢迎使用 Local Project Hub" styleClass="welcome-title"/>
+                <Label text="工程骨架已就绪 · 后续阶段将在此展示首页仪表盘"
+                       styleClass="welcome-subtitle"/>
+            </VBox>
+        </StackPane>
+    </center>
+
+    <bottom>
+        <HBox alignment="CENTER_LEFT" styleClass="status-bar" prefHeight="32">
+            <padding>
+                <Insets left="16" right="16"/>
+            </padding>
+            <Label fx:id="statusLabel" text="就绪"/>
+        </HBox>
+    </bottom>
+</BorderPane>
