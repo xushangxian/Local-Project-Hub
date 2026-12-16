@@ -115,6 +115,48 @@ public class ProjectDao extends BaseDao<Project> {
         }
     }
 
+    /** 事务内更新项目主体，复用传入连接。 */
+    public int updateOn(Connection conn, Project p) {
+        String now = TS.format(LocalDateTime.now());
+        String sql = "UPDATE projects SET project_name=?, description=?, project_type_id=?, status=?, " +
+                "progress_mode=?, auto_progress=?, manual_progress=?, start_date=?, expected_end_date=?, " +
+                "actual_end_date=?, main_directory_id=?, sort_order=?, updated_at=? WHERE id=? AND is_deleted=0";
+        int rows = executeUpdateOn(conn, sql,
+                p.getProjectName(), p.getDescription(), p.getProjectTypeId(), p.getStatus().name(),
+                p.getProgressMode().name(), p.getAutoProgress(), p.getManualProgress(),
+                p.getStartDate(), p.getExpectedEndDate(), p.getActualEndDate(),
+                p.getMainDirectoryId(), p.getSortOrder(), now, p.getId());
+        p.setUpdatedAt(now);
+        return rows;
+    }
+
+    /** 事务内插入项目，复用传入连接。 */
+    public long insertOn(Connection conn, Project p) {
+        String now = TS.format(LocalDateTime.now());
+        String sql = "INSERT INTO projects (project_name, description, project_type_id, status, progress_mode, " +
+                "auto_progress, manual_progress, start_date, expected_end_date, actual_end_date, " +
+                "main_directory_id, sort_order, created_at, updated_at, is_deleted) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+        long id = executeInsertOn(conn, sql,
+                p.getProjectName(), p.getDescription(), p.getProjectTypeId(),
+                p.getStatus().name(), p.getProgressMode().name(),
+                p.getAutoProgress(), p.getManualProgress(),
+                p.getStartDate(), p.getExpectedEndDate(), p.getActualEndDate(),
+                p.getMainDirectoryId(), p.getSortOrder(), now, now);
+        p.setId(id);
+        p.setCreatedAt(now);
+        p.setUpdatedAt(now);
+        return id;
+    }
+
+    /** 事务内更新项目主目录 ID（主目录设置步骤 4，设计文档 7.2）。 */
+    public int updateMainDirectoryIdOn(Connection conn, long projectId, Long directoryId) {
+        String now = TS.format(LocalDateTime.now());
+        return executeUpdateOn(conn,
+                "UPDATE projects SET main_directory_id=?, updated_at=? WHERE id=? AND is_deleted=0",
+                directoryId, now, projectId);
+    }
+
     private Project mapRow(ResultSet rs) throws SQLException {
         Project p = new Project();
         p.setId(rs.getLong("id"));

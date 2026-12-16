@@ -1,9 +1,16 @@
 package com.localprojecthub.service;
 
 import com.localprojecthub.dao.ProjectDao;
+import com.localprojecthub.dao.ProjectDirectoryDao;
+import com.localprojecthub.dao.ProjectTypeDao;
+import com.localprojecthub.dao.TechStackDao;
 import com.localprojecthub.database.DatabaseManager;
 import com.localprojecthub.exception.AppException;
 import com.localprojecthub.model.Project;
+import com.localprojecthub.model.ProjectDetail;
+import com.localprojecthub.model.ProjectDirectory;
+import com.localprojecthub.model.ProjectType;
+import com.localprojecthub.model.TechStack;
 import com.localprojecthub.model.enums.ProjectStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +27,8 @@ import java.util.List;
  *   <li>项目名称必填、进度值 0–100；</li>
  *   <li>状态变为 COMPLETED 时自动填写 actual_end_date（允许用户后续修改）；</li>
  *   <li>重新进入 IN_PROGRESS 时保留原 actual_end_date；</li>
- *   <li>逻辑删除/恢复通过 DAO 完成，恢复不自动恢复子记录。</li>
+ *   <li>逻辑删除/恢复通过 DAO 完成，恢复不自动恢复子记录；</li>
+ *   <li>阶段二：项目性质/技术栈分类、带技术栈的事务创建与更新、项目详情聚合。</li>
  * </ul>
  */
 public class ProjectService extends BaseService {
@@ -29,17 +37,28 @@ public class ProjectService extends BaseService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     private final ProjectDao projectDao;
+    private final ProjectTypeDao typeDao;
+    private final TechStackDao techStackDao;
+    private final ProjectDirectoryDao dirDao;
 
     public ProjectService(DatabaseManager db) {
         super(db);
         this.projectDao = new ProjectDao(db);
+        this.typeDao = new ProjectTypeDao(db);
+        this.techStackDao = new TechStackDao(db);
+        this.dirDao = new ProjectDirectoryDao(db);
     }
 
     /** 供测试或特殊场景注入自定义 DAO。 */
     public ProjectService(DatabaseManager db, ProjectDao projectDao) {
         super(db);
         this.projectDao = projectDao;
+        this.typeDao = new ProjectTypeDao(db);
+        this.techStackDao = new TechStackDao(db);
+        this.dirDao = new ProjectDirectoryDao(db);
     }
+
+    // ===== 基础 CRUD（第一阶段契约，保持不变）=====
 
     public long create(Project project) {
         validate(project);
@@ -81,10 +100,88 @@ public class ProjectService extends BaseService {
         return projectDao.restore(id) > 0;
     }
 
+    // ===== 阶段二：分类与详情 =====
+
+    /** 事务创建项目并绑定技术栈：项目与技术栈关联要么全成功要么全回滚。 */
+    public long createWithTechStacks(Project project, List<Long> techStackIds) {
+        validate(project);
+        validateTechStackIds(techStackIds);
+        applyStatusRule(project);
+        long id = db.inTransaction(conn -> {
+            long newId = projectDao.insertOn(conn, project);
+            techStackDao.replaceProjectTechStacksOn(conn, newId, techStackIds);
+            return newId;
+        });
+        log.info("创建项目(含技术栈): id={}, name={}, stacks={}", id, project.getProjectName(), techStackIds);
+        return id;
+    }
+
+    /** 事务更新项目基本信息与技术栈关联。 */
+    public boolean updateWithTechStacks(Project project, List<Long> techStackIds) {
+        validate(project);
+        validateTechStackIds(techStackIds);
+        applyStatusRule(project);
+        boolean ok = db.inTransaction(conn -> {
+            int rows = projectDao.updateOn(conn, project);
+            if (rows == 0) {
+                return false;
+            }
+            techStackDao.replaceProjectTechStacksOn(conn, project.getId(), techStackIds);
+            return true;
+        });
+        return ok;
+    }
+
+    /** 项目详情聚合：主体 + 技术栈 + 目录。 */
+    public ProjectDetail getDetail(long id) {
+        Project p = getById(id);
+        ProjectDetail detail = new ProjectDetail(p);
+        detail.getTechStacks().addAll(techStackDao.findByProject(id));
+        detail.getDirectories().addAll(dirDao.findByProject(id));
+        return detail;
+    }
+
+    public List<ProjectType> listProjectTypes() {
+        return typeDao.findAll();
+    }
+
+    public List<TechStack> listTechStacks() {
+        return techStackDao.findAll();
+    }
+
+    public List<TechStack> getTechStacksOf(long projectId) {
+        return techStackDao.findByProject(projectId);
+    }
+
+    /** 校验项目性质存在（若指定）。 */
+    public void validateProjectType(Long typeId) {
+        if (typeId == null) {
+            return;
+        }
+        if (typeDao.findById(typeId) == null) {
+            throw new AppException("项目性质不存在: id=" + typeId);
+        }
+    }
+
+    // ===== 内部规则 =====
+
     private void validate(Project p) {
         requireNonBlank(p.getProjectName(), "项目名称");
         requireProgressInRange(p.getAutoProgress(), "自动进度");
         requireProgressInRange(p.getManualProgress(), "手动进度");
+    }
+
+    private void validateTechStackIds(List<Long> techStackIds) {
+        if (techStackIds == null || techStackIds.isEmpty()) {
+            return;
+        }
+        // 关联表有外键约束；此处一次查询提前校验，给出更友好的错误
+        List<Long> validIds = techStackDao.findAll().stream().map(TechStack::getId).toList();
+        for (Long id : techStackIds) {
+            if (!validIds.contains(id)) {
+                throw new AppException("技术栈不存在: id=" + id);
+            }
+        }
     }
 
     /** 状态变为 COMPLETED 时自动填写完成日期；重新进入进行中时保留原值。 */

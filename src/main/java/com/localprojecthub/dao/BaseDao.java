@@ -102,6 +102,59 @@ public abstract class BaseDao<T> {
         }
     }
 
+    // ===== 接受外部 Connection 的辅助方法：用于事务内多步共用同一连接，保证原子性 =====
+
+    /** 在给定连接上执行更新（事务内使用），不关闭连接。 */
+    protected int executeUpdateOn(Connection conn, String sql, Object... params) {
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParams(ps, params);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DatabaseException("执行更新失败: " + sql, e);
+        }
+    }
+
+    /** 在给定连接上执行插入并返回主键（事务内使用），不关闭连接。 */
+    protected long executeInsertOn(Connection conn, String sql, Object... params) {
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            bindParams(ps, params);
+            int affected = ps.executeUpdate();
+            if (affected == 0) {
+                throw new DatabaseException("插入未影响任何行");
+            }
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getLong(1);
+                }
+            }
+            throw new DatabaseException("插入成功但未获取到生成的主键");
+        } catch (SQLException e) {
+            throw new DatabaseException("执行插入失败: " + sql, e);
+        }
+    }
+
+    /** 在给定连接上查询列表（事务内使用），不关闭连接。 */
+    protected <R> List<R> queryListOn(Connection conn, String sql, RowMapper<R> mapper, Object... params) {
+        List<R> result = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParams(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(mapper.map(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("查询失败: " + sql, e);
+        }
+        return result;
+    }
+
+    /** 在给定连接上查询单个实体（事务内使用），不关闭连接。 */
+    protected <R> R queryOneOn(Connection conn, String sql, RowMapper<R> mapper, Object... params) {
+        List<R> rows = queryListOn(conn, sql, mapper, params);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     private void bindParams(PreparedStatement ps, Object[] params) throws SQLException {
         for (int i = 0; i < params.length; i++) {
             Object p = params[i];

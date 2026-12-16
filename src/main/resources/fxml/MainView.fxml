@@ -27,36 +27,36 @@
             </Separator>
 
             <Label text="工作空间" styleClass="nav-group"/>
-            <Button text="首页" styleClass="nav-item" maxWidth="Infinity"/>
-            <Button text="所有项目" styleClass="nav-item" maxWidth="Infinity"/>
-            <Button text="任务中心" styleClass="nav-item" maxWidth="Infinity"/>
-            <Button text="开发日志" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="首页" styleClass="nav-item" maxWidth="Infinity" fx:id="homeBtn" onAction="#onHome"/>
+            <Button text="所有项目" styleClass="nav-item" maxWidth="Infinity" fx:id="projectsBtn" onAction="#onProjects"/>
+            <Button text="任务中心" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="开发日志" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
 
             <Label text="项目工具" styleClass="nav-group">
                 <VBox.margin>
                     <Insets top="12"/>
                 </VBox.margin>
             </Label>
-            <Button text="AI 助手" styleClass="nav-item" maxWidth="Infinity"/>
-            <Button text="技术决策" styleClass="nav-item" maxWidth="Infinity"/>
-            <Button text="项目总结" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="AI 助手" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="技术决策" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="项目总结" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
 
             <Label text="系统管理" styleClass="nav-group">
                 <VBox.margin>
                     <Insets top="12"/>
                 </VBox.margin>
             </Label>
-            <Button text="通知中心" styleClass="nav-item" maxWidth="Infinity"/>
-            <Button text="备份管理" styleClass="nav-item" maxWidth="Infinity"/>
-            <Button text="设置" styleClass="nav-item" maxWidth="Infinity"/>
+            <Button text="通知中心" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="备份管理" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="设置" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
         </VBox>
     </left>
 
     <center>
-        <StackPane styleClass="content-area">
-            <VBox alignment="CENTER" spacing="8">
+        <StackPane fx:id="contentStack" styleClass="content-area">
+            <VBox fx:id="homePane" alignment="CENTER" spacing="8">
                 <Label text="欢迎使用 Local Project Hub" styleClass="welcome-title"/>
-                <Label text="工程骨架已就绪 · 后续阶段将在此展示首页仪表盘"
+                <Label text="点击左侧「所有项目」开始管理项目档案与本地目录"
                        styleClass="welcome-subtitle"/>
             </VBox>
         </StackPane>
