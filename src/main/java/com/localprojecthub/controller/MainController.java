@@ -1,8 +1,11 @@
 package com.localprojecthub.controller;
 
+import com.localprojecthub.dao.AppSettingDao;
 import com.localprojecthub.database.DatabaseManager;
+import com.localprojecthub.service.DashboardService;
 import com.localprojecthub.service.DevelopmentLogService;
 import com.localprojecthub.service.MilestoneService;
+import com.localprojecthub.service.NotificationService;
 import com.localprojecthub.service.ProgressService;
 import com.localprojecthub.service.ProjectDirectoryService;
 import com.localprojecthub.service.ProjectMaterialService;
@@ -10,20 +13,25 @@ import com.localprojecthub.service.TaskService;
 import com.localprojecthub.service.TechnicalDecisionService;
 import com.localprojecthub.service.TimelineService;
 import com.localprojecthub.service.ProjectService;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * 主窗口控制器：负责导航与内容区视图切换。
  *
- * <p>阶段二接入：持有 Service 实例，点击「所有项目」切换到
- * {@link ProjectListView}，项目详情由列表回调切换到 {@link ProjectDetailView}。
- * 其余导航项在此基线中禁用，留待后续阶段实现。</p>
+ * <p>阶段五接入：首页改为 {@link DashboardView} 仪表盘；「通知中心」接入
+ * {@link NotificationPanel}；应用启动时检查一次通知并每 30 分钟后台检查
+ * （检查在后台线程执行，不阻塞 JavaFX UI 线程，FR-NOTICE-006）。</p>
  */
 public class MainController {
 
@@ -35,6 +43,8 @@ public class MainController {
     private StackPane contentStack;
     @FXML
     private VBox homePane;
+    @FXML
+    private Button notificationBtn;
 
     private ProjectService projectService;
     private ProjectDirectoryService dirService;
@@ -45,10 +55,17 @@ public class MainController {
     private TimelineService timelineService;
     private TechnicalDecisionService decisionService;
     private ProjectMaterialService materialService;
+    private DashboardService dashboardService;
+    private NotificationService notificationService;
+    private AppSettingDao settingDao;
+
     private WorkTrackingView workTracking;
     private DevelopmentView developmentView;
+    private DashboardView dashboardView;
+    private NotificationPanel notificationPanel;
     private Node homeView;
     private ProjectListView projectList;
+    private Timeline notificationTimeline;
 
     @FXML
     public void initialize() {
@@ -62,21 +79,34 @@ public class MainController {
         this.timelineService = new TimelineService(db);
         this.decisionService = new TechnicalDecisionService(db);
         this.materialService = new ProjectMaterialService(db);
-        this.homeView = homePane;
-        setStatus("就绪 · 项目档案与开发记录已就绪");
-        log.debug("主窗口控制器初始化完成（阶段四）");
+        this.dashboardService = new DashboardService(db);
+        this.notificationService = new NotificationService(db);
+        this.settingDao = new AppSettingDao(db);
+
+        // 阶段五：首页改为仪表盘，替换原欢迎占位
+        this.dashboardView = new DashboardView(dashboardService, projectService, this::setStatus);
+        this.homeView = dashboardView.getRoot();
+        this.dashboardView.refresh();
+
+        startNotificationScheduler();
+        setStatus("就绪 · 首页与通知已就绪");
+        log.debug("主窗口控制器初始化完成（阶段五）");
     }
 
     @FXML
     private void onHome() {
         show(homeView);
+        if (dashboardView != null) {
+            dashboardView.refresh();
+        }
         setStatus("首页");
     }
 
     @FXML
     private void onProjects() {
         if (projectList == null) {
-            projectList = new ProjectListView(projectService, dirService, this::showDetail, this::setStatus);
+            projectList = new ProjectListView(projectService, dirService, settingDao,
+                    this::showDetail, this::setStatus);
         } else {
             projectList.refreshPublic();
         }
@@ -102,8 +132,59 @@ public class MainController {
         setStatus("开发记录中心");
     }
 
+    @FXML
+    private void onNotifications() {
+        if (notificationPanel == null) {
+            notificationPanel = new NotificationPanel(notificationService, this::setStatus);
+        } else {
+            notificationPanel.refresh();
+        }
+        show(notificationPanel.getRoot());
+        setStatus("通知中心");
+    }
+
     private void showDetail(ProjectDetailView detail) {
         show(detail.getRoot());
+    }
+
+    /** 应用启动检查一次 + 每 30 分钟检查一次（后台线程，不阻塞 UI 线程）。 */
+    private void startNotificationScheduler() {
+        // 启动后延迟 2 秒执行首次检查，避免阻塞窗口显示
+        notificationTimeline = new Timeline(
+                new KeyFrame(Duration.seconds(2), e -> runNotificationCheckAsync()),
+                new KeyFrame(Duration.minutes(NotificationService.CHECK_INTERVAL_MINUTES),
+                        e -> runNotificationCheckAsync()));
+        notificationTimeline.setCycleCount(Timeline.INDEFINITE);
+        notificationTimeline.play();
+    }
+
+    private void runNotificationCheckAsync() {
+        Thread worker = new Thread(() -> {
+            NotificationService.CheckResult result = notificationService.checkAndGenerate();
+            Platform.runLater(() -> {
+                if (!result.failed) {
+                    log.debug("通知检查完成：新增 {}，清理 {}", result.created, result.removed);
+                }
+                refreshUnreadBadge();
+                if (notificationPanel != null) {
+                    notificationPanel.refresh();
+                }
+            });
+        }, "notification-check");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void refreshUnreadBadge() {
+        if (notificationBtn == null) {
+            return;
+        }
+        try {
+            long unread = notificationService.countUnread();
+            notificationBtn.setText(unread > 0 ? "通知中心 (" + unread + ")" : "通知中心");
+        } catch (Exception e) {
+            log.debug("刷新未读通知角标失败: {}", e.getMessage());
+        }
     }
 
     private void show(Node node) {

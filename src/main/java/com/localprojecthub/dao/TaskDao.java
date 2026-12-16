@@ -104,6 +104,41 @@ public class TaskDao extends BaseDao<Task> {
                 "WHERE id=? AND is_deleted=1", now, id);
     }
 
+    /** 全项目待完成任务（TODO / IN_PROGRESS，未删除），按截止日期升序、空值靠后。用于首页待办。 */
+    public List<Task> findPendingAll(int limit) {
+        return queryList("SELECT " + COLUMNS + " FROM tasks " +
+                "WHERE is_deleted=0 AND status IN ('TODO','IN_PROGRESS') " +
+                "ORDER BY CASE WHEN due_date IS NULL THEN 1 ELSE 0 END, due_date, priority DESC, id LIMIT ?",
+                this::mapRow, limit);
+    }
+
+    /** 近期截止的任务（截止日期在 [fromIso, toIso] 内，未完成/未取消/未删除，且所属项目活跃）。 */
+    public List<Task> findUpcomingDue(String fromIso, String toIso) {
+        return queryList("SELECT " + COLUMNS + " FROM tasks t " +
+                "WHERE t.is_deleted=0 AND t.status NOT IN ('COMPLETED','CANCELLED') " +
+                "AND t.due_date IS NOT NULL AND t.due_date>=? AND t.due_date<=? " +
+                "AND EXISTS (SELECT 1 FROM projects p WHERE p.id=t.project_id AND p.is_deleted=0 " +
+                "AND p.status NOT IN ('PAUSED','COMPLETED')) " +
+                "ORDER BY t.due_date", this::mapRow, fromIso, toIso);
+    }
+
+    /** 逾期任务（截止日期早于 todayIso，未完成/未取消/未删除，且所属项目活跃）。 */
+    public List<Task> findOverdue(String todayIso) {
+        return queryList("SELECT " + COLUMNS + " FROM tasks t " +
+                "WHERE t.is_deleted=0 AND t.status NOT IN ('COMPLETED','CANCELLED') " +
+                "AND t.due_date IS NOT NULL AND t.due_date<? " +
+                "AND EXISTS (SELECT 1 FROM projects p WHERE p.id=t.project_id AND p.is_deleted=0 " +
+                "AND p.status NOT IN ('PAUSED','COMPLETED')) " +
+                "ORDER BY t.due_date", this::mapRow, todayIso);
+    }
+
+    /** 某项目最近一次任务完成时间（长期未更新判断用），无则返回 null。 */
+    public String latestCompletedAt(long projectId) {
+        return queryOne("SELECT MAX(completed_at) AS t FROM tasks " +
+                "WHERE project_id=? AND is_deleted=0 AND completed_at IS NOT NULL",
+                rs -> rs.getString("t"), projectId);
+    }
+
     /** 有效任务数（未删除、未取消）——里程碑统计用。 */
     public long countEffectiveByProject(long projectId) {
         return count("SELECT COUNT(*) FROM tasks WHERE project_id=? AND is_deleted=0 AND status<>'CANCELLED'",

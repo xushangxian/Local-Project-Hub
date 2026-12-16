@@ -106,12 +106,59 @@ public class ProjectDao extends BaseDao<Project> {
 
     /** 统计未删除项目数量（进度/首页统计用）。 */
     public long countAll() {
+        return count("SELECT COUNT(*) FROM projects WHERE is_deleted=0");
+    }
+
+    /** 按状态统计未删除项目数量（首页统计用）。 */
+    public long countByStatus(ProjectStatus status) {
+        return count("SELECT COUNT(*) FROM projects WHERE is_deleted=0 AND status=?", status.name());
+    }
+
+    /** 近期更新的未删除项目（首页近期项目用）。 */
+    public List<Project> findRecent(int limit) {
+        return queryList("SELECT " + SELECT_COLUMNS +
+                " FROM projects WHERE is_deleted=0 ORDER BY updated_at DESC, id DESC LIMIT ?", this::mapRow, limit);
+    }
+
+    /** 统计活跃项目（未删除、非暂停）中截止日期在 [now, now+days] 内的项目数。 */
+    public List<Project> findDeadlineSoon(String fromIso, String toIso) {
+        return queryList("SELECT " + SELECT_COLUMNS + " FROM projects " +
+                "WHERE is_deleted=0 AND status<>'PAUSED' AND status<>'COMPLETED' " +
+                "AND expected_end_date IS NOT NULL AND expected_end_date>=? AND expected_end_date<=? " +
+                "ORDER BY expected_end_date", this::mapRow, fromIso, toIso);
+    }
+
+    /** 长期未更新的活跃项目：updated_at <= 阈值，且非暂停非完成。 */
+    public List<Project> findInactive(String beforeIso) {
+        return queryList("SELECT " + SELECT_COLUMNS + " FROM projects " +
+                "WHERE is_deleted=0 AND status='IN_PROGRESS' AND updated_at<=? " +
+                "ORDER BY updated_at", this::mapRow, beforeIso);
+    }
+
+    private long count(String sql, Object... params) {
         try (Connection conn = db.getConnection();
-             PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM projects WHERE is_deleted=0");
-             ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? rs.getLong(1) : 0L;
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindParamsForCount(ps, params);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0L;
+            }
         } catch (SQLException e) {
-            throw new DatabaseException("统计项目数量失败", e);
+            throw new DatabaseException("统计失败: " + sql, e);
+        }
+    }
+
+    private void bindParamsForCount(PreparedStatement ps, Object... params) throws SQLException {
+        for (int i = 0; i < params.length; i++) {
+            Object p = params[i];
+            if (p == null) {
+                ps.setNull(i + 1, java.sql.Types.NULL);
+            } else if (p instanceof Long l) {
+                ps.setLong(i + 1, l);
+            } else if (p instanceof Integer n) {
+                ps.setInt(i + 1, n);
+            } else {
+                ps.setString(i + 1, p.toString());
+            }
         }
     }
 

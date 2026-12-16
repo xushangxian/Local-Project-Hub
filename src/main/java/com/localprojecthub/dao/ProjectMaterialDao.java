@@ -77,6 +77,13 @@ public class ProjectMaterialDao extends BaseDao<ProjectMaterial> {
                 "ORDER BY id DESC", this::mapRow, projectId);
     }
 
+    /** 全部未删除项目的最近资料（首页最近添加资料用）。 */
+    public List<ProjectMaterial> findRecent(int limit) {
+        return queryList("SELECT " + COLUMNS + " FROM project_materials m " +
+                "WHERE EXISTS (SELECT 1 FROM projects p WHERE p.id=m.project_id AND p.is_deleted=0) " +
+                "ORDER BY m.created_at DESC, m.id DESC LIMIT ?", this::mapRow, limit);
+    }
+
     /** 物理删除资料记录（不触碰原始文件）。 */
     public int delete(long id) {
         return executeUpdate("DELETE FROM project_materials WHERE id=?", id);

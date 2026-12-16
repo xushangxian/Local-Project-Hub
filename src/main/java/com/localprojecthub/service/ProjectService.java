@@ -90,6 +90,45 @@ public class ProjectService extends BaseService {
         return projectDao.findByStatus(status);
     }
 
+    /**
+     * 项目搜索 / 筛选 / 排序（SRS FR-LIST-001~003）。
+     *
+     * @param keyword 关键字（匹配项目名称或描述，空/null 表示不过滤）
+     * @param status  状态筛选（null 表示全部）
+     * @param sortKey 排序：updatedAt_desc（默认）、name_asc、progress_desc、createdAt_desc
+     * @return 同一份项目数据经筛选排序后的列表（卡片/表格共用）
+     */
+    public List<Project> searchProjects(String keyword, ProjectStatus status, String sortKey) {
+        String kw = keyword == null ? "" : keyword.trim().toLowerCase();
+        List<Project> result = new java.util.ArrayList<>();
+        for (Project p : projectDao.findAll()) {
+            if (status != null && p.getStatus() != status) {
+                continue;
+            }
+            if (!kw.isEmpty()) {
+                String name = p.getProjectName() == null ? "" : p.getProjectName().toLowerCase();
+                String desc = p.getDescription() == null ? "" : p.getDescription().toLowerCase();
+                if (!name.contains(kw) && !desc.contains(kw)) {
+                    continue;
+                }
+            }
+            result.add(p);
+        }
+        String sort = sortKey == null ? "updatedAt_desc" : sortKey;
+        switch (sort) {
+            case "name_asc" -> result.sort(java.util.Comparator.comparing(
+                    p -> p.getProjectName() == null ? "" : p.getProjectName(),
+                    String.CASE_INSENSITIVE_ORDER));
+            case "progress_desc" -> result.sort(java.util.Comparator.comparingDouble(
+                    Project::getDisplayProgress).reversed());
+            case "createdAt_desc" -> result.sort(java.util.Comparator.comparing(
+                    (Project p) -> p.getCreatedAt() == null ? "" : p.getCreatedAt()).reversed());
+            default -> result.sort(java.util.Comparator.comparing(
+                    (Project p) -> p.getUpdatedAt() == null ? "" : p.getUpdatedAt()).reversed());
+        }
+        return result;
+    }
+
     /** 删除项目（逻辑删除），保留关联数据。 */
     public boolean delete(long id) {
         return projectDao.softDelete(id) > 0;

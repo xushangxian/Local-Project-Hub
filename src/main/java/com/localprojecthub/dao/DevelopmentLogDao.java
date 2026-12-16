@@ -107,6 +107,19 @@ public class DevelopmentLogDao extends BaseDao<DevelopmentLog> {
                 this::mapRow, projectId, type.name());
     }
 
+    /** 全部未删除项目的最近日志（首页最近开发记录用）。 */
+    public List<DevelopmentLog> findRecent(int limit) {
+        return queryList("SELECT " + COLUMNS + " FROM development_logs l " +
+                "WHERE l.is_deleted=0 AND EXISTS (SELECT 1 FROM projects p WHERE p.id=l.project_id AND p.is_deleted=0) " +
+                "ORDER BY l.recorded_at DESC, l.id DESC LIMIT ?", this::mapRow, limit);
+    }
+
+    /** 某项目最新一条未删除日志的 recorded_at（长期未更新判断用），无则返回 null。 */
+    public String latestRecordedAt(long projectId) {
+        return queryOne("SELECT MAX(recorded_at) AS t FROM development_logs " +
+                "WHERE project_id=? AND is_deleted=0", rs -> rs.getString("t"), projectId);
+    }
+
     /** 逻辑删除（不改历史版本）。 */
     public int softDelete(long id) {
         String now = TS.format(LocalDateTime.now());

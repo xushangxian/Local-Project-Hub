@@ -46,7 +46,7 @@
                     <Insets top="12"/>
                 </VBox.margin>
             </Label>
-            <Button text="通知中心" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
+            <Button text="通知中心" styleClass="nav-item" maxWidth="Infinity" fx:id="notificationBtn" onAction="#onNotifications"/>
             <Button text="备份管理" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
             <Button text="设置" styleClass="nav-item" maxWidth="Infinity" disable="true"/>
         </VBox>
